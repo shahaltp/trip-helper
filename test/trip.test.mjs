@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { STATES } from "../site/states.js";
+import { findLocal, around, order, km, routeLink, tidy, shortName } from "../site/trip.js";
+import { merge, KINDS } from "../build.mjs";
+const k = (n) => KINDS.findIndex((x) => x[0] === n), row = (title, lat, lon, links) => ({ title, lat, lon, links });
+const spots = merge([[k("Waterfall"), [row("Soochipara Falls", 11.51, 76.16, 12)]], [k("Fort"), [row("Bekal Fort", 12.39, 75.03, 14)]], [k("Mountain"), [row("Chembra Peak", 11.51, 76.09, 10), row("Soochipara Falls", 11.51, 76.16, 12)]], [k("Place of worship"), [row("Thirunelli Temple", 11.91, 75.99, 12)]], [k("Island"), [row("North Sentinel Island", 11.55, 92.23, 90), row("Far Island", 1, 1, 5)]], [k("Museum"), [row("Nilgiri Mountain Railway", 11.51, 76.78, 30)]]]);
+const data = { kinds: KINDS.map(([n, g]) => [n, g]), spots, areas: [["Wayanad district", "Kerala", 11.61, 76.08], ["Kochi", "Kerala", 9.97, 76.28], ["Manali, Himachal Pradesh", "Himachal Pradesh", 32.24, 77.19], ["New Delhi", "Delhi", 28.61, 77.21]] };
+const S = Object.keys(STATES), at = data.areas[0], W = { lat: at[2], lon: at[3] };
+test("merge: no repeats, no closed island, only India", () => { assert.deepEqual(spots.map((s) => s[0]).sort(), ["Bekal Fort", "Chembra Peak", "Nilgiri Mountain Railway", "Soochipara Falls", "Thirunelli Temple"]); assert.equal(KINDS[spots.find((s) => /Railway/.test(s[0]))[3]][0], "Attraction"); });
+test("36 states and union territories", () => assert.equal(S.length, 36));
+test("search", () => { const n = (q) => { const r = findLocal(data, S, q); return r?.state || r?.place.name; };
+  assert.equal(n("kerala"), "Kerala"); assert.equal(n("Wayanad"), "Wayanad"); assert.equal(n("wayanadu district"), undefined); assert.equal(n("vayanad"), "Wayanad"); assert.equal(n("cochin"), "Kochi"); assert.equal(n("manali"), "Manali"); assert.equal(n("delhi"), "New Delhi"); assert.equal(n("chembra peak"), "Chembra Peak"); assert.equal(n("zzz"), undefined); });
+test("around", () => { assert.deepEqual(around(data, W).map((s) => s.title), ["Soochipara Falls", "Chembra Peak", "Thirunelli Temple"]); assert.deepEqual(around(data, W, { group: "worship" }).map((s) => s.title), ["Thirunelli Temple"]); assert.equal(around(data, W, { sort: "near" })[0].title, "Chembra Peak"); });
+test("route", () => { const st = [{ title: "c", lat: 11.9, lon: 76 }, { title: "a", lat: 11.5, lon: 76.1 }], r = order(W, st); assert.deepEqual(r.stops.map((s) => s.title), ["a", "c"]); assert.ok(Math.abs(r.total - km(W, st[1]) - km(st[1], st[0])) < 1e-9); const u = new URL(routeLink(W, r.stops)); assert.equal(u.searchParams.get("waypoints"), "11.5,76.1"); assert.equal(u.searchParams.get("destination"), "11.9,76"); });
+test("text", () => { assert.equal(tidy("Nilambur (Malayalam: [n̪ilɐmbuːr]) is a town."), "Nilambur is a town."); assert.equal(tidy("A 950-acre (3.8 km2) island"), "A 950-acre (3.8 km2) island"); assert.equal(shortName("Mandu, Madhya Pradesh"), "Mandu"); });
