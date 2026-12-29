@@ -1,0 +1,8 @@
+{
+  "name": "trip-helper",
+  "version": "0.1.0",
+  "description": "Places to visit near any town in India, with photos, distance and a route.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node --test", "update": "node build.mjs", "start": "npx --yes serve site" }
+}
